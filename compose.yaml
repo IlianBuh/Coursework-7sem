@@ -1,0 +1,71 @@
+x-backend: &backend
+  environment:
+    DATABASE_URL: ${APP_DATABASE_URL:-postgresql://vkusnyashka:vkusnyashka-local@db:5432/vkusnyashka}
+    JWT_SECRET: ${JWT_SECRET:-}
+    COOKIE_SECURE: "false"
+    DEMO_ORIGIN: http://localhost:${APP_PORT:-3000}
+  depends_on:
+    db:
+      condition: service_healthy
+  healthcheck:
+    test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>{if(!r.ok)process.exitCode=1}).catch(()=>process.exitCode=1)"]
+    interval: 3s
+    timeout: 3s
+    retries: 10
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  client:
+    build:
+      context: .
+      dockerfile: Dockerfile.qa
+      target: client
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:8080"
+    depends_on:
+      server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/api/v1/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  server:
+    <<: *backend
+    build:
+      context: .
+      dockerfile: Dockerfile.qa
+      target: server
+
+  app:
+    <<: *backend
+    profiles: [defense]
+    build:
+      context: .
+      dockerfile: Dockerfile.qa
+      target: app
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-vkusnyashka}
+      POSTGRES_USER: ${POSTGRES_USER:-vkusnyashka}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vkusnyashka-local}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+volumes:
+  postgres-data:

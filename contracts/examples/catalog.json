@@ -1,0 +1,19 @@
+{
+  "query": { "ingredients": "яйцо, молоко", "order": "asc", "sort": "cooking_time" },
+  "response": {
+    "items": [
+      {
+        "id": 13,
+        "title": "Омлет",
+        "category": { "id": 1, "name": "Завтраки" },
+        "author": { "id": 2, "name": "Мария Волкова" },
+        "cookingTime": 10,
+        "servings": 2,
+        "imageUrl": null,
+        "createdAt": "2026-11-29T12:00:00.000Z"
+      }
+    ],
+    "total": 1,
+    "page": 1
+  }
+}

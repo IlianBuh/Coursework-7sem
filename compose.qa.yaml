@@ -1,0 +1,48 @@
+services:
+  qa-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: vkusnyashka_qa
+      POSTGRES_USER: qa
+      POSTGRES_PASSWORD: qa-local-internal-only
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "qa", "-d", "vkusnyashka_qa"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    tmpfs:
+      - /var/lib/postgresql/data
+    networks: [qa]
+  audit:
+    build:
+      context: .
+      dockerfile: Dockerfile.qa
+      target: dependencies
+    command: ["node", "qa/dependencies.mjs", "--audit"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  qa:
+    build:
+      context: .
+      dockerfile: Dockerfile.qa
+      target: test
+    depends_on:
+      qa-db:
+        condition: service_healthy
+    environment:
+      TEST_DATABASE_URL: postgresql://qa:qa-local-internal-only@qa-db:5432/vkusnyashka_qa
+      DATABASE_URL: postgresql://qa:qa-local-internal-only@qa-db:5432/vkusnyashka_demo
+      JWT_SECRET: local-isolated-qa-session-secret-no-host-credentials
+      CLIENT_DIST_DIR: /workspace/client/dist
+      PLAYWRIGHT_CHROME_PATH: /usr/bin/google-chrome
+      E2E_BASE_URL: http://127.0.0.1:3000
+      DEMO_ORIGIN: http://127.0.0.1:3000
+      CI: "1"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [qa]
+    shm_size: 256mb
+
+networks:
+  qa:
+    internal: true

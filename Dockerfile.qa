@@ -1,0 +1,65 @@
+FROM node:24-bookworm@sha256:9a870218441ce75f25e49dff2ab2a8eefd47004b77da810b4b51986adf4cffcc AS base
+
+FROM base AS workspace
+WORKDIR /workspace
+COPY --chown=node:node qa/dependencies.mjs qa/
+RUN chown node:node /workspace
+USER node
+
+FROM workspace AS client-dependencies
+COPY --chown=node:node client/package.json client/package-lock.json client/
+RUN node qa/dependencies.mjs client \
+    && npm --prefix client ci --ignore-scripts --no-audit --no-fund
+
+FROM workspace AS server-dependencies
+COPY --chown=node:node server/package.json server/package-lock.json server/
+RUN node qa/dependencies.mjs server \
+    && npm --prefix server ci --ignore-scripts --no-audit --no-fund
+
+FROM server-dependencies AS dependencies
+COPY --from=client-dependencies --chown=node:node /workspace/client/ client/
+
+FROM dependencies AS test
+USER root
+RUN node client/node_modules/playwright/cli.js install chrome
+COPY --chown=node:node contracts/ contracts/
+COPY --chown=node:node client/src/ client/src/
+COPY --chown=node:node client/public/ client/public/
+COPY --chown=node:node client/tests/ client/tests/
+COPY --chown=node:node client/index.html client/tsconfig.json client/vite.config.ts client/playwright.config.ts client/
+COPY --chown=node:node server/src/ server/src/
+COPY --chown=node:node server/tests/ server/tests/
+COPY --chown=node:node server/tsconfig.json server/
+COPY --chown=node:node qa/ qa/
+USER node
+CMD ["node", "qa/run.mjs"]
+
+FROM client-dependencies AS client-build
+COPY --chown=node:node client/src/ client/src/
+COPY --chown=node:node client/public/ client/public/
+COPY --chown=node:node client/index.html client/tsconfig.json client/vite.config.ts client/
+RUN npm --prefix client run build
+
+FROM server-dependencies AS server-build
+COPY --chown=node:node server/src/ server/src/
+COPY --chown=node:node server/tsconfig.json server/
+RUN npm --prefix server run build
+
+FROM base AS server
+WORKDIR /workspace/server
+COPY --chown=node:node server/package.json server/package-lock.json ./
+RUN chown node:node /workspace/server
+USER node
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+COPY --from=server-build --chown=node:node /workspace/server/dist/ ./dist/
+ENV HOST=0.0.0.0
+EXPOSE 3000
+CMD ["node", "dist/bootstrap/main.js"]
+
+FROM server AS app
+COPY --from=client-build --chown=node:node /workspace/client/dist/ ../client/dist/
+ENV CLIENT_DIST_DIR=/workspace/client/dist
+
+FROM nginx/nginx-unprivileged:1.30.8-alpine@sha256:00dd7b9d89a7683b2681184cbaa9535aa98d93d3a138ddd9ad323a16f000e35c AS client
+COPY client/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=client-build /workspace/client/dist/ /usr/share/nginx/html/

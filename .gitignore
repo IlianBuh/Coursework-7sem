@@ -1,0 +1,10 @@
+node_modules/
+.npm-cache/
+dist/
+coverage/
+playwright-report/
+test-results/
+.qa-output/
+.env
+.env.*
+!.env.example
