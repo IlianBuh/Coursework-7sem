@@ -1,6 +1,6 @@
 # Протокол проверки «Вкусняшки»
 
-Дата прогона — 6 декабря 2026 года. Среда — Docker, Node.js 24.23.0, PostgreSQL 16 и Google Chrome 158.0.8127.107. Команды повторного прогона приведены в [README.md](README.md).
+Дата прогона — 6 декабря 2026 года. Среда — Docker, Node.js 24.23.0, PostgreSQL 16 и Google Chrome 158.0.8127.107. Инструкция по запуску приложения приведена в [README.md](README.md).
 
 ## Сборка и функциональность
 
@@ -36,3 +36,13 @@
 | Известные уязвимости по npm audit, включая зависимости разработки | 0 | 0 |
 
 Установка в Docker использует `npm ci --ignore-scripts`. Тесты работают во внутренней Docker-сети и получают отдельную базу. Контейнер аудита получает доступ к npm Registry. В образы копируется разрешённый набор файлов проекта. Показатели аудита отражают список уязвимостей и доступных подтверждений реестра на дату проверки.
+
+## Повторный прогон
+
+Из корня проекта в Docker Desktop.
+
+```powershell
+docker compose -p vkusnyashka-qa -f compose.qa.yaml run --build --no-deps --rm audit
+docker compose -p vkusnyashka-qa -f compose.qa.yaml run --build --rm qa
+docker compose -p vkusnyashka-qa -f compose.qa.yaml down
+```
