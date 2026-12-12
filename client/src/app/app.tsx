@@ -5,6 +5,7 @@ import { CatalogPage } from '../features/catalog';
 import { FavoritesProvider } from '../features/favorites';
 import { RecipeDetailPage } from '../features/recipe-detail';
 import { RecipeEditorPage } from '../features/recipe-editor';
+import { NoticesLink, RecipeNoticesPage, RecipeNoticesProvider } from '../features/recipe-notices';
 import { LoginPage, RegisterPage, RequireSession, SessionProvider, useSession } from '../features/session';
 import { NotificationProvider, useNotification } from '../ui/notifications';
 import '../ui/styles.css';
@@ -42,6 +43,7 @@ function Header() {
           {user ? <>
             <span className="vk-user">{user.name}</span>
             <NavLink className="vk-nav-link" to="/cabinet/my">Личный кабинет</NavLink>
+            <NoticesLink />
             <button type="button" className="vk-button" disabled={busy} onClick={() => void signOut()}>Выйти</button>
           </> : status !== 'loading' && <>
             <NavLink className="vk-nav-link" to="/login">Войти</NavLink>
@@ -84,6 +86,7 @@ function RouteContent() {
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/recipes/:id" element={<RecipeDetailPage />} />
         <Route element={<RequireSession />}>
+          <Route path="/notifications" element={<RecipeNoticesPage />} />
           <Route path="/recipes/new" element={<RecipeEditorPage />} />
           <Route path="/recipes/:id/edit" element={<RecipeEditorPage />} />
           <Route path="/cabinet" element={<Navigate to="/cabinet/my" replace />} />
@@ -106,7 +109,7 @@ export function App() {
           <BrowserRouter>
             <SessionProvider>
               <NotificationProvider>
-                <FavoritesProvider><RouteContent /></FavoritesProvider>
+                <RecipeNoticesProvider><FavoritesProvider><RouteContent /></FavoritesProvider></RecipeNoticesProvider>
               </NotificationProvider>
             </SessionProvider>
           </BrowserRouter>

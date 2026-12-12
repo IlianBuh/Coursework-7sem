@@ -10,6 +10,7 @@ import { useSession } from '../session';
 import { makeDraft, validateDraft } from './draft';
 import type { Draft } from './draft';
 import { PhotoField, photoError } from './photo-field';
+import { ProductLookup } from './product-lookup';
 
 type EditorState =
   | { kind: 'loading' }
@@ -118,6 +119,17 @@ export function RecipeForm({ recipe, categories, gateway = api, cancelPath }: {
     changeRows('ingredients', [...draft.ingredients, { key: nextRow.current++, name: '', quantity: '' }]);
   }
 
+  const emptyIngredient = draft.ingredients.find(row => !row.name.trim() && !row.quantity.trim());
+
+  function useProduct(name: string) {
+    const productName = Array.from(name).slice(0, 100).join('').trim();
+    if (emptyIngredient) {
+      changeRows('ingredients', draft.ingredients.map(row => row === emptyIngredient ? { ...row, name: productName } : row));
+    } else if (draft.ingredients.length < 50) {
+      changeRows('ingredients', [...draft.ingredients, { key: nextRow.current++, name: productName, quantity: '' }]);
+    }
+  }
+
   function addStep() {
     changeRows('steps', [...draft.steps, { key: nextRow.current++, instruction: '' }]);
   }
@@ -214,6 +226,7 @@ export function RecipeForm({ recipe, categories, gateway = api, cancelPath }: {
           ))}
         </div>
         <button type="button" className="vk-button" disabled={draft.ingredients.length >= 50} onClick={addIngredient}>+ Добавить ингредиент</button>
+        <ProductLookup disabled={busy || (!emptyIngredient && draft.ingredients.length >= 50)} onUse={useProduct} />
       </section>
       <section className="vk-panel" aria-labelledby="recipe-steps">
         <h2 id="recipe-steps">Шаги приготовления</h2>

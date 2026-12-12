@@ -5,9 +5,11 @@ import { PgAuthStore } from '../modules/auth/pg-store.js';
 import { AuthService } from '../modules/auth/service.js';
 import { catalogRouter } from '../modules/catalog/index.js';
 import { favoritesRouter } from '../modules/favorites/index.js';
+import { productsRouter } from '../modules/products.js';
 import { profileRouter } from '../modules/profile/index.js';
 import { PgProfileStore } from '../modules/profile/pg-store.js';
 import { ProfileService } from '../modules/profile/service.js';
+import { recipeNoticesRouter } from '../modules/recipe-notices.js';
 import { recipesRouter } from '../modules/recipes/index.js';
 import { BcryptPasswordHasher, JwtTokenCodec, SystemClock } from '../platform/credentials.js';
 import type { Database } from '../platform/database.js';
@@ -19,9 +21,10 @@ export interface AppOptions {
   jwtSecret: string;
   cookieSecure: boolean;
   clientDist?: string;
+  productTransport?: typeof fetch;
 }
 
-export function createApp({ db, jwtSecret, cookieSecure, clientDist }: AppOptions): Express {
+export function createApp({ db, jwtSecret, cookieSecure, clientDist, productTransport }: AppOptions): Express {
   const app = express();
   app.disable('x-powered-by');
   const hasher = new BcryptPasswordHasher();
@@ -46,6 +49,8 @@ export function createApp({ db, jwtSecret, cookieSecure, clientDist }: AppOption
   api.use(catalogRouter(db, sessions));
   api.use(recipesRouter(db, sessions));
   api.use(favoritesRouter(db, sessions));
+  api.use(productsRouter(sessions, productTransport));
+  api.use(recipeNoticesRouter(db, sessions));
   app.use('/api/v1', api);
   app.use('/api', () => { throw notFound(); });
 

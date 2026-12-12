@@ -1368,6 +1368,56 @@
         }
       }
     },
+    "/products/{barcode}": {
+      "get": {
+        "operationId": "lookupProduct",
+        "summary": "Найти название продукта в Open Food Facts по штрихкоду",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [
+          { "name": "barcode", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^(?:[0-9]{8}|[0-9]{12,14})$" } }
+        ],
+        "responses": {
+          "200": { "description": "Сведения о продукте или отсутствие результата", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductLookup" } } } },
+          "401": { "description": "Требуется вход" },
+          "422": { "description": "Недопустимый формат штрихкода" },
+          "429": { "description": "Превышено ограничение частоты запросов" },
+          "503": { "description": "Внешний справочник недоступен" }
+        }
+      }
+    },
+    "/notifications": {
+      "get": {
+        "operationId": "listNotifications",
+        "summary": "Получить до 50 последних уведомлений и число непрочитанных",
+        "security": [{ "sessionCookie": [] }],
+        "responses": {
+          "200": { "description": "Уведомления текущего пользователя", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RecipeNoticeList" } } } },
+          "401": { "description": "Требуется вход" }
+        }
+      }
+    },
+    "/notifications/read": {
+      "post": {
+        "operationId": "markNotificationsRead",
+        "summary": "Отметить все уведомления текущего пользователя прочитанными",
+        "security": [{ "sessionCookie": [] }],
+        "responses": {
+          "204": { "description": "Уведомления отмечены прочитанными" },
+          "401": { "description": "Требуется вход" }
+        }
+      }
+    },
+    "/notifications/events": {
+      "get": {
+        "operationId": "streamNotifications",
+        "summary": "Получить поток серверных событий об изменении уведомлений",
+        "security": [{ "sessionCookie": [] }],
+        "responses": {
+          "200": { "description": "События notifications содержат RecipeNoticeList в формате JSON", "content": { "text/event-stream": { "schema": { "type": "string" } } } },
+          "401": { "description": "Требуется вход" }
+        }
+      }
+    },
     "/health": {
       "get": {
         "operationId": "health",
@@ -1499,6 +1549,41 @@
       }
     },
     "schemas": {
+      "ExternalProduct": {
+        "type": "object",
+        "required": ["barcode", "name", "url"],
+        "properties": {
+          "barcode": { "type": "string" },
+          "name": { "type": "string" },
+          "url": { "type": "string", "format": "uri" }
+        }
+      },
+      "ProductLookup": {
+        "type": "object",
+        "required": ["product"],
+        "properties": {
+          "product": { "anyOf": [{ "$ref": "#/components/schemas/ExternalProduct" }, { "type": "null" }] }
+        }
+      },
+      "RecipeNotice": {
+        "type": "object",
+        "required": ["id", "recipeId", "title", "createdAt", "read"],
+        "properties": {
+          "id": { "type": "integer" },
+          "recipeId": { "anyOf": [{ "type": "integer" }, { "type": "null" }] },
+          "title": { "type": "string" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "read": { "type": "boolean" }
+        }
+      },
+      "RecipeNoticeList": {
+        "type": "object",
+        "required": ["items", "unread"],
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/RecipeNotice" } },
+          "unread": { "type": "integer", "minimum": 0 }
+        }
+      },
       "User": {
         "type": "object",
         "properties": {

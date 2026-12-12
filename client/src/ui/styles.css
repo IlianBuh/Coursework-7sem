@@ -151,6 +151,20 @@ body { margin: 0; }
 #vk-app .vk-page-head { margin-top: 26px; margin-bottom: 19px; }
 #vk-app .vk-recipe-form { display: grid; gap: 15px; max-width: 910px; }
 #vk-app .vk-recipe-form .vk-panel { min-width: 0; }
+#vk-app .vk-product-lookup { margin-top: 15px; }
+#vk-app .vk-product-lookup summary { width: fit-content; cursor: pointer; }
+#vk-app .vk-product-lookup .vk-actions { margin-top: 9px; align-items: end; }
+#vk-app .vk-product-lookup .vk-label { width: min(100%, 220px); }
+#vk-app .vk-product-result { margin-top: 9px; overflow-wrap: anywhere; }
+#vk-app .vk-product-result p { font-weight: 650; }
+#vk-app .vk-notices-link, #vk-app .vk-notice-meta { display: inline-flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+#vk-app .vk-notices-count { padding: 2px 7px; border-radius: 20px; color: var(--vk-deep); background: var(--vk-tint); font-size: 13px; font-weight: 700; }
+#vk-app .vk-notices { max-width: 850px; margin: 0; list-style: none; }
+#vk-app .vk-notices li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 5px 16px; padding-block: 12px; }
+#vk-app .vk-notices li + li { border-top: 1px solid var(--vk-line); }
+#vk-app .vk-notices li > div:first-child { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+#vk-app .vk-notices .vk-link { white-space: normal; }
+#vk-app .vk-notice-meta time { color: var(--vk-muted); font-size: 13px; }
 #vk-app .vk-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 13px; margin-top: 14px; }
 #vk-app .vk-wide-field { grid-column: 1 / -1; }
 #vk-app .vk-rows { display: grid; gap: 9px; margin: 14px 0 11px; }

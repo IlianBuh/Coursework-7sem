@@ -8,7 +8,7 @@ import { migrate } from '../../src/db/migrations.js';
 import { JwtTokenCodec, newSession, SystemClock } from '../../src/platform/credentials.js';
 import { PostgresDatabase, type SqlExecutor } from '../../src/platform/database.js';
 import type {
-  RecipeDetail, RecipeInput, RecipeList, RecipePage, User,
+  ProductLookup, RecipeDetail, RecipeInput, RecipeList, RecipeNoticeList, RecipePage, User,
 } from '../../src/platform/openapi.generated.js';
 import { sessionCookieName, sessionSeconds } from '../../src/platform/session.js';
 import { insertSession } from '../../src/platform/session-store.js';
@@ -183,7 +183,16 @@ describe.skipIf(!databaseUrl)('REST API и PostgreSQL', () => {
     db = new PostgresDatabase(scopedUrl.href);
     await migrate(db);
     hash = await bcrypt.hash(password, 4);
-    server = createApp({ db, cookieSecure: true, jwtSecret }).listen(0, '127.0.0.1');
+    const productTransport: typeof fetch = async input => {
+      const url = new URL(String(input));
+      expect(url.origin).toBe('https://world.openfoodfacts.org');
+      expect(url.searchParams.get('fields')).toBe('product_name_ru,product_name');
+      const code = url.pathname.split('/').at(-1);
+      if (code === '00000000') return new Response(null, { status: 404 });
+      if (code === '12345678') return new Response(null, { status: 503 });
+      return Response.json({ status: 1, product: { product_name_ru: 'Ореховая паста', product_name: 'Nutella' } });
+    };
+    server = createApp({ db, cookieSecure: true, jwtSecret, productTransport }).listen(0, '127.0.0.1');
     await once(server, 'listening');
     const address = server.address();
     if (!address || typeof address === 'string') throw new Error('Не получен TCP-адрес API');
@@ -191,6 +200,68 @@ describe.skipIf(!databaseUrl)('REST API и PostgreSQL', () => {
   }, 20_000);
 
   beforeEach(async () => { fixture = await seedFixture(); });
+
+  it('проверяет доступ и формат штрихкода, преобразует ответ справочника и обрабатывает его сбой', async () => {
+    const path = '/products/3017620422003';
+    const options = { cookie: fixture.aCookie };
+    await reject(path, {}, 401, 'AUTH_REQUIRED');
+    await reject('/products/invalid', options, 422, 'VALIDATION_FAILED', 'barcode');
+    expect((await api<ProductLookup>(path, options)).data.product).toMatchObject({
+      barcode: '3017620422003', name: 'Ореховая паста', url: 'https://world.openfoodfacts.org/product/3017620422003',
+    });
+    expect((await api<ProductLookup>('/products/00000000', options)).data.product).toBeNull();
+    await reject('/products/12345678', options, 503, 'PRODUCT_SOURCE_UNAVAILABLE');
+  });
+
+  it('создаёт уведомление только получателю при успешном изменении и доставляет его через SSE', async () => {
+    const recipient = { cookie: fixture.bCookie };
+    const author = { cookie: fixture.aCookie };
+    await reject('/notifications', {}, 401, 'AUTH_REQUIRED');
+    await reject('/notifications/events', {}, 401, 'AUTH_REQUIRED');
+    await reject('/notifications/read', { method: 'POST' }, 401, 'AUTH_REQUIRED');
+    expect((await setFavorite(fixture.omelet, fixture.bCookie)).response.status).toBe(200);
+    expect((await setFavorite(fixture.omelet, fixture.aCookie)).response.status).toBe(200);
+    const invalid = await replaceRecipe(fixture.omelet, { ...draft, categoryId: 99 });
+    expect(invalid.response.status).toBe(422);
+    expect((await api<RecipeNoticeList>('/notifications', recipient)).data).toEqual({ unread: 0, items: [] });
+
+    const stream = await fetch(origin + '/api/v1/notifications/events', {
+      headers: { Cookie: fixture.bCookie }, signal: AbortSignal.timeout(8500),
+    });
+    expect(stream.headers.get('content-type')).toMatch(/text\/event-stream/);
+    const reader = stream.body!.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    const readList = async (): Promise<RecipeNoticeList> => {
+      while (!buffer.includes('\n\n')) {
+        const chunk = await reader.read();
+        if (chunk.done) throw new Error('Поток закрылся до получения уведомлений');
+        buffer += decoder.decode(chunk.value, { stream: true });
+      }
+      const end = buffer.indexOf('\n\n');
+      const frame = buffer.slice(0, end);
+      buffer = buffer.slice(end + 2);
+      const line = frame.split('\n').find(value => value.startsWith('data: '));
+      if (!line) throw new Error('Получено событие без данных');
+      return JSON.parse(line.slice(6)) as RecipeNoticeList;
+    };
+    try {
+      expect((await readList()).unread).toBe(0);
+      expect((await replaceRecipe(fixture.omelet, draft)).response.status).toBe(200);
+      const live = await readList();
+      expect(live.unread).toBe(1);
+      expect(live.items).toMatchObject([{ recipeId: fixture.omelet, title: draft.title, read: false }]);
+      expect((await api<RecipeNoticeList>('/notifications', author)).data.items).toEqual([]);
+      expect((await api<RecipeNoticeList>('/notifications', recipient)).data).toEqual(live);
+      expect((await api('/notifications/read', { ...recipient, method: 'POST' })).response.status).toBe(204);
+      expect((await deleteRecipe(fixture.omelet)).response.status).toBe(204);
+      const saved = (await api<RecipeNoticeList>('/notifications', recipient)).data;
+      expect(saved.unread).toBe(0);
+      expect(saved.items).toMatchObject([{ recipeId: null, title: draft.title, read: true }]);
+    } finally {
+      await reader.cancel();
+    }
+  }, 12_000);
 
   afterAll(async () => {
     try {

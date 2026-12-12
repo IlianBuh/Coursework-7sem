@@ -49,6 +49,23 @@ try {
   assert.equal(me.status, 200);
   assert.equal((await me.json()).user.email, 'demo-a@vkusnyashka.test');
 
+  const events = await request('/api/v1/notifications/events', { headers, signal: AbortSignal.timeout(6000) });
+  assert.equal(events.status, 200);
+  assert.match(events.headers.get('content-type'), /text\/event-stream/);
+  const reader = events.body.getReader();
+  try {
+    const decoder = new TextDecoder();
+    let firstEvent = '';
+    while (!firstEvent.includes('\n\n')) {
+      const { value, done } = await reader.read();
+      assert.equal(done, false);
+      firstEvent += decoder.decode(value, { stream: true });
+    }
+    assert.match(firstEvent, /event: notifications\ndata: \{/);
+  } finally {
+    await reader.cancel();
+  }
+
   const form = new FormData();
   form.set('recipe', JSON.stringify({
     title: 'Compose photo check', categoryId: 1, cookingTime: 15, servings: 2,

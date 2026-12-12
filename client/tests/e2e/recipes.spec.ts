@@ -212,6 +212,65 @@ test('проверяет и сохраняет форму, редактируе�
   }
 });
 
+test('поиск продукта заполняет редактор, а изменение рецепта приходит в открытый список уведомлений', async ({ page, browser, baseURL }) => {
+  const author = await register(page);
+  const readerContext = await browser.newContext({ baseURL, viewport: { width: 360, height: 900 } });
+  const reader = await readerContext.newPage();
+  const product = 'Ореховая паста';
+  const title = `Проверка уведомлений ${author.email.slice(4, 12)}`;
+  const edited = title + ' после изменения';
+  let recipePath: string | undefined;
+  const source = '/api/v1/products/3017620422003';
+  await page.route('**' + source, route => route.fulfill({
+    json: { product: { barcode: '3017620422003', name: product, url: 'https://world.openfoodfacts.org/product/3017620422003' } },
+  }));
+  try {
+    await register(reader);
+    await page.setViewportSize({ width: 360, height: 900 });
+    await page.goto('/recipes/new');
+    await page.getByText('Найти продукт по штрихкоду', { exact: true }).click();
+    await page.getByLabel('Штрихкод', { exact: true }).fill('3017620422003');
+    await page.getByRole('button', { name: 'Найти продукт', exact: true }).click();
+    await expect(page.getByText(product, { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Добавить в ингредиенты' }).click();
+    await expect(page.getByLabel('Ингредиент', { exact: true })).toHaveValue(product);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    await page.getByLabel('Название', { exact: true }).fill(title);
+    await page.getByLabel('Категория', { exact: true }).selectOption({ label: 'Десерты' });
+    await page.getByLabel('Время, мин.', { exact: true }).fill('15');
+    await page.getByLabel('Порции', { exact: true }).fill('2');
+    await page.getByLabel('Количество', { exact: true }).fill('100 г');
+    await page.getByRole('textbox', { name: 'Шаг 1', exact: true }).fill('Смешать ингредиенты.');
+    await page.getByRole('button', { name: 'Сохранить рецепт' }).click();
+    await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+    const path = new URL(page.url()).pathname;
+    recipePath = path;
+
+    await reader.goto(path);
+    const favorite = reader.getByRole('button', { name: 'В избранное', exact: true });
+    await favorite.click();
+    await expect(reader.getByRole('button', { name: 'Убрать из избранного', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await reader.getByRole('link', { name: 'Уведомления' }).click();
+    await expect(reader.getByRole('heading', { name: 'Пока нет уведомлений' })).toBeVisible();
+
+    await page.getByRole('link', { name: 'Изменить' }).click();
+    await page.getByLabel('Название', { exact: true }).fill(edited);
+    await page.getByRole('button', { name: 'Сохранить рецепт' }).click();
+    await expect(page.getByRole('heading', { name: edited, exact: true })).toBeVisible();
+    await expect(reader.getByRole('link', { name: edited, exact: true })).toHaveAttribute('href', path, { timeout: 8000 });
+    await expect(reader.getByText('Новое', { exact: true })).toBeVisible();
+    await expect.poll(() => reader.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    await reader.getByRole('button', { name: 'Отметить все прочитанными' }).click();
+    await expect(reader.getByText('Новое', { exact: true })).toHaveCount(0);
+    await reader.reload();
+    await expect(reader.getByRole('link', { name: edited, exact: true })).toBeVisible();
+    await expect(reader.getByText('Новое', { exact: true })).toHaveCount(0);
+  } finally {
+    await readerContext.close();
+    if (recipePath) await page.request.delete('/api/v1' + recipePath);
+  }
+});
+
 test('смена пароля сохраняет текущий вход, отзывает старую сессию и позволяет повторно войти', async ({ page, browser, baseURL }) => {
   const { email, password } = await register(page);
   await page.goto('/cabinet/profile');

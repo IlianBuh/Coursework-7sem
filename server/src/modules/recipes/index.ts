@@ -90,6 +90,10 @@ export class PostgresRecipeWriter implements RecipeWriteRepository {
     await this.addParts(id, input);
     if (photo) await this.savePhoto(id, photo);
     else if (input.removePhoto) await this.db.query('DELETE FROM recipe_photos WHERE recipe_id = $1', [id]);
+    await this.db.query(`
+      INSERT INTO recipe_notices (user_id, recipe_id, recipe_title)
+      SELECT user_id, $1, $2 FROM favorites WHERE recipe_id = $1 AND user_id <> $3
+    `, [id, input.title, userId]);
     return this.loadSaved(id, userId);
   }
 
