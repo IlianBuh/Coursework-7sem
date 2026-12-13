@@ -1,3 +1,4 @@
+import type { RecipeGenerationInput, RecipeGenerationResult } from './openapi.generated';
 import type {
   CatalogCriteria, Category, CategoryList, ChangePasswordInput, ErrorResponse, ExternalProduct, FieldError, ProductLookup,
   LoginInput, RecipeDetail, RecipeInput, RecipeList, RecipePage, RecipeResponse, RecipeSummary,
@@ -57,6 +58,7 @@ export class ApiError extends Error {
 }
 
 type Gateway = SessionGateway & CatalogGateway & RecipeEditorGateway & CabinetGateway & FavoriteGateway & {
+  generateRecipe(input: RecipeGenerationInput, signal?: AbortSignal): Promise<RecipeInput>;
   lookupProduct(barcode: string, signal?: AbortSignal): Promise<ExternalProduct | null>;
   listNotifications(signal?: AbortSignal): Promise<RecipeNoticeList>;
   markNotificationsRead(signal?: AbortSignal): Promise<void>;
@@ -120,6 +122,8 @@ export function createApi(transport: typeof fetch = (...args) => fetch(...args))
     remove: async id => { await send('/favorites/' + id, 'DELETE'); },
     lookupProduct: async (barcode, signal) =>
       (await send<ProductLookup>('/products/' + encodeURIComponent(barcode), 'GET', undefined, signal)).product,
+    generateRecipe: async (input, signal) =>
+      (await send<RecipeGenerationResult>('/recipes/generate', 'POST', input, signal)).recipe,
     listNotifications: signal => send<RecipeNoticeList>('/notifications', 'GET', undefined, signal),
     markNotificationsRead: signal => send('/notifications/read', 'POST', undefined, signal),
   };

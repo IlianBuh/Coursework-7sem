@@ -1,4 +1,7 @@
 x-backend: &backend
+  env_file:
+    - path: .env.recipe-ai
+      required: false
   environment:
     DATABASE_URL: ${APP_DATABASE_URL:-postgresql://vkusnyashka:vkusnyashka-local@db:5432/vkusnyashka}
     JWT_SECRET: ${JWT_SECRET:-}

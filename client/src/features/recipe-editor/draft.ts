@@ -15,10 +15,10 @@ export type Draft = {
   steps: StepRow[];
 };
 
-export function makeDraft(recipe?: RecipeDetail): Draft {
+export function makeDraft(recipe?: RecipeDetail | RecipeInput): Draft {
   return {
     title: recipe?.title ?? '',
-    categoryId: recipe ? String(recipe.category.id) : '',
+    categoryId: recipe ? String('categoryId' in recipe ? recipe.categoryId : recipe.category.id) : '',
     cookingTime: recipe ? String(recipe.cookingTime) : '',
     servings: recipe ? String(recipe.servings) : '2',
     description: recipe?.description ?? '',

@@ -1368,6 +1368,27 @@
         }
       }
     },
+    "/recipes/generate": {
+      "post": {
+        "operationId": "generateRecipe",
+        "summary": "Подготовить черновик рецепта по списку продуктов",
+        "security": [{ "sessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RecipeGenerationInput" } } }
+        },
+        "responses": {
+          "200": { "description": "Черновик без записи в базу", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RecipeGenerationResult" } } } },
+          "400": { "description": "Неверная структура запроса" },
+          "401": { "description": "Требуется вход" },
+          "415": { "description": "Ожидается JSON" },
+          "422": { "description": "Недопустимые параметры или продукты" },
+          "429": { "description": "Лимит генерации исчерпан" },
+          "502": { "description": "Модель не вернула корректный черновик" },
+          "503": { "description": "Генерация отключена или временно недоступна" }
+        }
+      }
+    },
     "/products/{barcode}": {
       "get": {
         "operationId": "lookupProduct",
@@ -1549,6 +1570,21 @@
       }
     },
     "schemas": {
+      "RecipeGenerationInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ingredients", "categoryId", "servings"],
+        "properties": {
+          "ingredients": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "type": "string", "minLength": 1, "maxLength": 50 } },
+          "categoryId": { "type": "integer", "minimum": 1 },
+          "servings": { "type": "integer", "minimum": 1, "maximum": 50 }
+        }
+      },
+      "RecipeGenerationResult": {
+        "type": "object",
+        "required": ["recipe"],
+        "properties": { "recipe": { "$ref": "#/components/schemas/RecipeInput" } }
+      },
       "ExternalProduct": {
         "type": "object",
         "required": ["barcode", "name", "url"],

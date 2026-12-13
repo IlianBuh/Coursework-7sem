@@ -11,6 +11,7 @@ import { makeDraft, validateDraft } from './draft';
 import type { Draft } from './draft';
 import { PhotoField, photoError } from './photo-field';
 import { ProductLookup } from './product-lookup';
+import { RecipeGeneration } from './recipe-generation';
 
 type EditorState =
   | { kind: 'loading' }
@@ -120,6 +121,8 @@ export function RecipeForm({ recipe, categories, gateway = api, cancelPath }: {
   }
 
   const emptyIngredient = draft.ingredients.find(row => !row.name.trim() && !row.quantity.trim());
+  const hasDraft = Boolean(draft.title.trim() || draft.description.trim() || draft.cookingTime ||
+    draft.ingredients.some(row => row.name.trim() || row.quantity.trim()) || draft.steps.some(row => row.instruction.trim()));
 
   function useProduct(name: string) {
     const productName = Array.from(name).slice(0, 100).join('').trim();
@@ -202,6 +205,14 @@ export function RecipeForm({ recipe, categories, gateway = api, cancelPath }: {
           <PhotoField imageUrl={recipe?.imageUrl} value={photo} error={errors.photo}
             disabled={busy} onChange={changePhoto} />
         </div>
+        {!recipe && <RecipeGeneration categoryId={Number(draft.categoryId)} servings={Number(draft.servings)}
+          disabled={busy} hasDraft={hasDraft} onUse={generated => {
+            const draft = makeDraft(generated);
+            nextRow.current = Math.max(draft.ingredients.length, draft.steps.length);
+            setDraft(draft);
+            setErrors(photo && photoError(photo) ? { photo: photoError(photo) } : {});
+            setErrorMessage('');
+          }} />}
       </section>
       <section className="vk-panel" aria-labelledby="recipe-ingredients">
         <h2 id="recipe-ingredients">Ингредиенты</h2>

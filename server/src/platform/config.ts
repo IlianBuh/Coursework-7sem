@@ -12,6 +12,9 @@ export interface ServerConfig {
   port: number;
   cookieSecure: boolean;
   clientDist?: string;
+  groqApiKey?: string;
+  openRouterApiKey?: string;
+  cohereApiKey?: string;
 }
 
 export function readServerConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
@@ -32,5 +35,8 @@ export function readServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     port,
     cookieSecure: COOKIE_SECURE === 'true',
     clientDist: CLIENT_DIST_DIR ? resolve(CLIENT_DIST_DIR) : undefined,
+    groqApiKey: env.GROQ_API_KEY?.trim() || undefined,
+    openRouterApiKey: env.OPENROUTER_API_KEY?.trim() || undefined,
+    cohereApiKey: env.COHERE_API_KEY?.trim() || undefined,
   };
 }

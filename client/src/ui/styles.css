@@ -152,6 +152,12 @@ body { margin: 0; }
 #vk-app .vk-recipe-form { display: grid; gap: 15px; max-width: 910px; }
 #vk-app .vk-recipe-form .vk-panel { min-width: 0; }
 #vk-app .vk-product-lookup { margin-top: 15px; }
+#vk-app .vk-recipe-generation { border-top: 1px solid var(--vk-line); margin-top: 16px; padding-top: 14px; }
+#vk-app .vk-recipe-generation summary { width: fit-content; cursor: pointer; white-space: normal; }
+#vk-app .vk-recipe-generation > :not(summary) { margin-top: 10px; }
+#vk-app .vk-generation-preview { border: 1px solid var(--vk-line); padding: 14px; border-radius: 8px; overflow-wrap: anywhere; }
+#vk-app .vk-generation-preview > * + * { margin-top: 8px; }
+#vk-app .vk-generation-preview :is(ul, ol) { padding-inline-start: 22px; }
 #vk-app .vk-product-lookup summary { width: fit-content; cursor: pointer; }
 #vk-app .vk-product-lookup .vk-actions { margin-top: 9px; align-items: end; }
 #vk-app .vk-product-lookup .vk-label { width: min(100%, 220px); }

@@ -10,6 +10,7 @@ import { profileRouter } from '../modules/profile/index.js';
 import { PgProfileStore } from '../modules/profile/pg-store.js';
 import { ProfileService } from '../modules/profile/service.js';
 import { recipeNoticesRouter } from '../modules/recipe-notices.js';
+import { recipeGenerationRouter } from '../modules/recipe-generation.js';
 import { recipesRouter } from '../modules/recipes/index.js';
 import { BcryptPasswordHasher, JwtTokenCodec, SystemClock } from '../platform/credentials.js';
 import type { Database } from '../platform/database.js';
@@ -22,9 +23,15 @@ export interface AppOptions {
   cookieSecure: boolean;
   clientDist?: string;
   productTransport?: typeof fetch;
+  groqApiKey?: string;
+  openRouterApiKey?: string;
+  cohereApiKey?: string;
+  generationTransport?: typeof fetch;
 }
 
-export function createApp({ db, jwtSecret, cookieSecure, clientDist, productTransport }: AppOptions): Express {
+export function createApp({
+  db, jwtSecret, cookieSecure, clientDist, productTransport, groqApiKey, openRouterApiKey, cohereApiKey, generationTransport,
+}: AppOptions): Express {
   const app = express();
   app.disable('x-powered-by');
   const hasher = new BcryptPasswordHasher();
@@ -47,6 +54,7 @@ export function createApp({ db, jwtSecret, cookieSecure, clientDist, productTran
   api.use(authRouter(auth, sessions, cookies));
   api.use(profileRouter(profile, sessions, cookies));
   api.use(catalogRouter(db, sessions));
+  api.use(recipeGenerationRouter(db, sessions, { groqApiKey, openRouterApiKey, cohereApiKey }, generationTransport));
   api.use(recipesRouter(db, sessions));
   api.use(favoritesRouter(db, sessions));
   api.use(productsRouter(sessions, productTransport));

@@ -271,6 +271,36 @@ test('поиск продукта заполняет редактор, а изм
   }
 });
 
+test('предпросмотр ИИ не меняет форму до подтверждения и помещает рецепт в редактор', async ({ page }) => {
+  await register(page);
+  await page.setViewportSize({ width: 360, height: 900 });
+  await page.goto('/recipes/new');
+  await page.getByLabel('Категория', { exact: true }).selectOption({ label: 'Гарниры' });
+  await page.getByLabel('Название', { exact: true }).fill('Свой черновик');
+  await page.locator('summary').getByText('Сгенерировать рецепт с ИИ').click();
+  await page.getByLabel('Продукты для генерации').fill('рис, морковь');
+  const generate = page.getByRole('button', { name: 'Создать черновик', exact: true });
+  await generate.click();
+  await expect(page.getByRole('alert')).toHaveText('В этой установке генерация рецептов ещё не настроена.');
+  await page.route('**/api/v1/recipes/generate', async route => {
+    expect(route.request().postDataJSON()).toEqual({ ingredients: ['рис', 'морковь'], categoryId: 5, servings: 2 });
+    await route.fulfill({ json: { recipe: {
+      title: 'Рис с морковью', categoryId: 5, servings: 2, cookingTime: 25,
+      ingredients: [{ name: 'рис', quantity: '150 г' }],
+      steps: [{ instruction: 'Промойте и сварите рис.' }],
+    } } });
+  });
+  await generate.click();
+  await expect(page.getByRole('heading', { name: 'Рис с морковью' })).toBeVisible();
+  await expect(page.getByLabel('Название', { exact: true })).toHaveValue('Свой черновик');
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await page.getByRole('button', { name: 'Заменить поля черновика' }).click();
+  await expect(page.getByLabel('Название', { exact: true })).toHaveValue('Рис с морковью');
+  await expect(page.getByLabel('Ингредиент', { exact: true })).toHaveValue('рис');
+  await expect(page.getByRole('textbox', { name: 'Шаг 1', exact: true })).toHaveValue('Промойте и сварите рис.');
+  expect((await (await page.request.get('/api/v1/recipes/mine')).json()).items).toEqual([]);
+});
+
 test('смена пароля сохраняет текущий вход, отзывает старую сессию и позволяет повторно войти', async ({ page, browser, baseURL }) => {
   const { email, password } = await register(page);
   await page.goto('/cabinet/profile');

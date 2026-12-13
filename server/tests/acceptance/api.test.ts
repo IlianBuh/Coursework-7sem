@@ -21,6 +21,12 @@ const tokens = new JwtTokenCodec(jwtSecret);
 const clock = new SystemClock();
 const password = 'старый пароль для тестов';
 const replacement = 'другой пароль для тестов';
+const aiPath = '/recipes/generate';
+const aiDraft = {
+  title: 'Гречка с морковью', description: 'Гарнир на каждый день', cookingTime: 25,
+  ingredients: [{ name: 'гречка', quantity: '150 г' }, { name: 'морковь', quantity: '1 шт.' }],
+  steps: [{ instruction: 'Промойте и сварите крупу.' }, { instruction: 'Добавьте предварительно обжаренную морковь.' }],
+};
 const schema = 'acceptance_' + randomUUID().replaceAll('-', '');
 
 interface ApiError {
@@ -192,7 +198,25 @@ describe.skipIf(!databaseUrl)('REST API и PostgreSQL', () => {
       if (code === '12345678') return new Response(null, { status: 503 });
       return Response.json({ status: 1, product: { product_name_ru: 'Ореховая паста', product_name: 'Nutella' } });
     };
-    server = createApp({ db, cookieSecure: true, jwtSecret, productTransport }).listen(0, '127.0.0.1');
+    const generationTransport: typeof fetch = async (url, init) => {
+      expect(url).toBe('https://api.cohere.com/v2/chat');
+      expect(new Headers(init?.headers).get('authorization')).toBe('Bearer test-key');
+      expect(init?.redirect).toBe('error');
+      const request = JSON.parse(String(init?.body));
+      expect(request.model).toBe('command-a-03-2025');
+      expect(request.safety_mode).toBe('STRICT');
+      expect(request.response_format).toMatchObject({
+        type: 'json_object', schema: { required: ['recipe'], additionalProperties: false },
+      });
+      expect(request.tools).toBeUndefined();
+      const input = JSON.parse(request.messages[1].content);
+      expect(input).toEqual({ ingredients: expect.any(Array), category: 'Гарниры', servings: 2 });
+      if (input.ingredients.includes('рис')) return new Response(null, { status: 429 });
+      const recipe = input.ingredients.includes('пшено') ? { ...aiDraft, steps: [] } : aiDraft;
+      return Response.json({ finish_reason: 'COMPLETE', message: { content: [{ type: 'text', text: JSON.stringify({ recipe }) }] } });
+    };
+    server = createApp({ db, cookieSecure: true, jwtSecret, productTransport,
+      openRouterApiKey: 'unused-openrouter-test-key', cohereApiKey: 'test-key', generationTransport }).listen(0, '127.0.0.1');
     await once(server, 'listening');
     const address = server.address();
     if (!address || typeof address === 'string') throw new Error('Не получен TCP-адрес API');
@@ -200,6 +224,25 @@ describe.skipIf(!databaseUrl)('REST API и PostgreSQL', () => {
   }, 20_000);
 
   beforeEach(async () => { fixture = await seedFixture(); });
+
+  it('проверяет маршрут Cohere, черновик и лимиты без публикации рецепта', async () => {
+    const request = { method: 'POST', json: { categoryId: 5, servings: 2, ingredients: ['гречка', 'морковь'] } };
+    await reject(aiPath, request, 401, 'AUTH_REQUIRED');
+    const author = { ...request, cookie: fixture.aCookie };
+    await reject(aiPath, { ...author, json: { ...request.json, email: fixture.a.email } }, 400, 'INVALID_REQUEST');
+    await reject(aiPath, { ...author, json: { ...request.json, ingredients: ['https://example.test'] } }, 422, 'VALIDATION_FAILED', 'ingredients');
+    const before = (await api('/recipes/mine', { cookie: fixture.aCookie })).data;
+    const result = await api(aiPath, author);
+    expect(result.response.status).toBe(200);
+    expect(result.data).toEqual({ recipe: { ...aiDraft, categoryId: 5, servings: 2 } });
+    expect((await api('/recipes/mine', { cookie: fixture.aCookie })).data).toEqual(before);
+    await reject(aiPath, author, 429, 'GENERATION_LIMIT');
+    await reject(aiPath, { ...request, json: { ...request.json, ingredients: ['рис'] }, cookie: fixture.bCookie }, 429, 'GENERATION_LIMIT');
+    const third = await register({ email: 'recipe-generation@example.test' });
+    await reject(aiPath, {
+      ...request, json: { ...request.json, ingredients: ['пшено'] }, cookie: cookieFrom(third.response),
+    }, 502, 'INVALID_GENERATED_RECIPE');
+  });
 
   it('проверяет доступ и формат штрихкода, преобразует ответ справочника и обрабатывает его сбой', async () => {
     const path = '/products/3017620422003';
